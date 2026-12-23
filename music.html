@@ -204,6 +204,13 @@
       border-bottom: none;
     }
 
+    .stat-item.selected {
+      background-color: rgba(56, 189, 248, 0.08);
+      border-radius: 6px;
+      padding-right: 0.5rem;
+      padding-left: 0.5rem;
+    }
+
     .stat-rank {
       font-weight: 700;
       color: var(--text-secondary);
@@ -218,8 +225,23 @@
       font-size: 0.95rem;
     }
 
+    .current-playlist-tag {
+      margin-left: 0.5rem;
+      color: var(--accent-primary);
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
     .stat-value {
       font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+
+    .stat-divider {
+      display: flex;
+      justify-content: center;
+      padding: 0.25rem 0;
       color: var(--text-secondary);
     }
 
@@ -456,7 +478,7 @@
   </footer>
 
   <script type="module">
-    import { initMusicStats, trackPlay, watchPlaylistPlays } from './js/firebase.js';
+    import { initMusicStats, setValidPlaylistNames, trackPlay, watchPlaylistPlays } from './js/firebase.js?v=2';
 
     // Initialize stats when page loads
     document.addEventListener('DOMContentLoaded', () => {
@@ -466,6 +488,7 @@
     // Expose trackPlay to the global scope for the main script to use
     window.trackPlayFirebase = trackPlay;
     window.watchPlaylistPlays = watchPlaylistPlays;
+    window.setValidPlaylistNames = setValidPlaylistNames;
 
     // Global function to play a playlist by name (called from stats click)
     window.playPlaylistByName = function (name) {
@@ -544,6 +567,18 @@
 
         // Load compilations data
         await loadCompilationData();
+
+        const playlistNames = [
+          ...Object.values(playlists).flatMap((quarters) =>
+            Object.values(quarters).map((playlist) => playlist.name)
+          ),
+          ...Object.values(genrePlaylists).flatMap((years) =>
+            Object.values(years).map((playlist) => playlist.name)
+          ),
+          ...Object.values(compilations).map((playlist) => playlist.name)
+        ].filter((name) => typeof name === 'string');
+        window.musicPlaylistStatsNames = playlistNames;
+        window.setValidPlaylistNames?.(playlistNames);
 
         // Initialize UI only after all data is loaded
         initializeUI();

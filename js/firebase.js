@@ -1,6 +1,6 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getDatabase, ref, runTransaction, onValue, query, orderByChild, limitToLast } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+import { getDatabase, ref, runTransaction, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
@@ -18,6 +18,16 @@ const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 let playlistPlaysUnsubscribe = null;
 let playlistPlaysWatchId = 0;
+let selectedPlaylistStatsName = null;
+let selectedPlaylistStatsCount = null;
+let topPlaylistStats = [];
+let allPlaylistStats = [];
+let allPlaylistStatsAvailable = false;
+let validPlaylistNames = new Set(
+  Array.isArray(window.musicPlaylistStatsNames)
+    ? window.musicPlaylistStatsNames.filter((name) => typeof name === 'string')
+    : []
+);
 
 function getPlaylistStatsKey(playlistName) {
   return String(playlistName).slice(0, 120).replace(/[.#$\/[\]]/g, '_');
@@ -86,6 +96,12 @@ export function watchPlaylistPlays(playlistName) {
   }
 
   const watchId = ++playlistPlaysWatchId;
+  selectedPlaylistStatsName = playlistName
+    ? String(playlistName).slice(0, 120)
+    : null;
+  selectedPlaylistStatsCount = null;
+  renderCurrentPlaylistPosition();
+
   const countElement = document.getElementById('selected-playlist-plays');
   if (!countElement) return;
 
@@ -99,21 +115,191 @@ export function watchPlaylistPlays(playlistName) {
       if (watchId !== playlistPlaysWatchId) return;
 
       const count = Number(snapshot.val()) || 0;
+      selectedPlaylistStatsCount = count;
       countElement.textContent = `${count} ${count === 1 ? 'play' : 'plays'}`;
+      renderCurrentPlaylistPosition();
     },
     (error) => {
       if (watchId !== playlistPlaysWatchId) return;
 
       console.error('Unable to read playlist play count:', error);
+      selectedPlaylistStatsCount = null;
       countElement.textContent = 'Plays unavailable';
+      renderCurrentPlaylistPosition();
     }
   );
+}
+
+export function setValidPlaylistNames(names) {
+  validPlaylistNames = new Set(
+    Array.isArray(names) ? names.filter((name) => typeof name === 'string') : []
+  );
+  renderTopPlaylistStats();
+}
+
+function getRankedPlaylistStats() {
+  const rankedPlaylists = allPlaylistStats
+    .filter((playlist) => validPlaylistNames.has(playlist.name))
+    .map((playlist) => ({ ...playlist, plays: Number(playlist.plays) || 0 }));
+  const selectedPlaylist = rankedPlaylists.find(
+    (playlist) => playlist.name === selectedPlaylistStatsName
+  );
+
+  if (selectedPlaylist && selectedPlaylistStatsCount !== null) {
+    selectedPlaylist.plays = selectedPlaylistStatsCount;
+  } else if (
+    allPlaylistStatsAvailable &&
+    selectedPlaylistStatsName &&
+    validPlaylistNames.has(selectedPlaylistStatsName) &&
+    selectedPlaylistStatsCount > 0 &&
+    !selectedPlaylist
+  ) {
+    rankedPlaylists.push({
+      key: getPlaylistStatsKey(selectedPlaylistStatsName),
+      name: selectedPlaylistStatsName,
+      plays: selectedPlaylistStatsCount
+    });
+  }
+
+  rankedPlaylists.sort((a, b) =>
+    (Number(b.plays) || 0) - (Number(a.plays) || 0) ||
+    (String(b.key) < String(a.key) ? -1 : String(b.key) > String(a.key) ? 1 : 0)
+  );
+
+  let position = 0;
+  let previousPlays = null;
+  return rankedPlaylists.filter((playlist) => playlist.plays > 0).map((playlist, index) => {
+    if (index === 0 || playlist.plays !== previousPlays) {
+      position = index + 1;
+    }
+    previousPlays = playlist.plays;
+    return { ...playlist, position };
+  });
+}
+
+function renderTopPlaylistStats() {
+  const container = document.getElementById('top-playlists-list');
+  if (!container) return;
+
+  const rankedPlaylists = getRankedPlaylistStats();
+  topPlaylistStats = rankedPlaylists.slice(0, 3);
+  container.textContent = '';
+
+  topPlaylistStats.forEach((playlist) => {
+    const item = document.createElement('li');
+    item.className = 'stat-item clickable';
+    item.dataset.playlistName = playlist.name;
+    item.addEventListener('click', () => {
+      if (typeof window.playPlaylistByName === 'function') {
+        window.playPlaylistByName(playlist.name);
+      }
+    });
+
+    const rank = document.createElement('span');
+    rank.className = 'stat-rank';
+    rank.textContent = `#${playlist.position}`;
+
+    const name = document.createElement('span');
+    name.className = 'stat-name';
+    name.textContent = playlist.name;
+
+    const value = document.createElement('span');
+    value.className = 'stat-value';
+    value.textContent = `${playlist.plays} ${playlist.plays === 1 ? 'play' : 'plays'}`;
+
+    item.append(rank, name, value);
+    container.appendChild(item);
+  });
+
+  renderCurrentPlaylistPosition();
+}
+
+function renderCurrentPlaylistPosition() {
+  const container = document.getElementById('top-playlists-list');
+  if (!container) return;
+
+  container.querySelector('#current-playlist-divider')?.remove();
+  container.querySelector('#current-playlist-position')?.remove();
+
+  container.querySelectorAll('.stat-item.clickable').forEach((item) => {
+    const isSelected = validPlaylistNames.has(selectedPlaylistStatsName) &&
+      item.dataset.playlistName === selectedPlaylistStatsName;
+    const name = item.querySelector('.stat-name');
+    const badge = name?.querySelector('.current-playlist-tag');
+
+    if (isSelected) {
+      item.setAttribute('aria-current', 'true');
+      item.classList.add('selected');
+      if (name && !badge) {
+        const currentTag = document.createElement('span');
+        currentTag.className = 'current-playlist-tag';
+        currentTag.textContent = 'Current';
+        name.appendChild(currentTag);
+      }
+    } else {
+      item.removeAttribute('aria-current');
+      item.classList.remove('selected');
+      badge?.remove();
+    }
+  });
+
+  if (!selectedPlaylistStatsName || !validPlaylistNames.has(selectedPlaylistStatsName) || topPlaylistStats.some(
+    (playlist) => playlist.name === selectedPlaylistStatsName
+  )) {
+    return;
+  }
+
+  const rankedPlaylists = getRankedPlaylistStats();
+  const selectedPlaylist = rankedPlaylists.find(
+    (playlist) => playlist.name === selectedPlaylistStatsName
+  );
+  const rank = selectedPlaylist?.position ?? null;
+
+  if (rank !== null && rank >= 5) {
+    const divider = document.createElement('li');
+    divider.id = 'current-playlist-divider';
+    divider.className = 'stat-divider';
+    divider.textContent = '…';
+    divider.setAttribute('aria-hidden', 'true');
+    container.appendChild(divider);
+  }
+
+  const item = document.createElement('li');
+  item.id = 'current-playlist-position';
+  item.className = 'stat-item selected';
+  item.setAttribute('aria-current', 'true');
+
+  const rankSpan = document.createElement('span');
+  rankSpan.className = 'stat-rank';
+  rankSpan.textContent = rank === null ? '–' : `#${rank}`;
+
+  const nameSpan = document.createElement('span');
+  nameSpan.className = 'stat-name';
+  nameSpan.textContent = selectedPlaylistStatsName;
+
+  const currentTag = document.createElement('span');
+  currentTag.className = 'current-playlist-tag';
+  currentTag.textContent = 'Current';
+  nameSpan.appendChild(currentTag);
+
+  const valueSpan = document.createElement('span');
+  valueSpan.className = 'stat-value';
+  const playsCount = selectedPlaylistStatsCount ??
+    (selectedPlaylist ? Number(selectedPlaylist.plays) || 0 : 0);
+  valueSpan.textContent = `${playsCount} ${playsCount === 1 ? 'play' : 'plays'}`;
+
+  item.append(rankSpan, nameSpan, valueSpan);
+  container.appendChild(item);
 }
 
 /**
  * Initialize Music Stats UI
  */
 export function initMusicStats() {
+  if (Array.isArray(window.musicPlaylistStatsNames)) {
+    setValidPlaylistNames(window.musicPlaylistStatsNames);
+  }
+
   // Total Plays Listener
   const totalPlaysRef = ref(db, 'stats/total_plays');
   onValue(totalPlaysRef, (snapshot) => {
@@ -122,47 +308,25 @@ export function initMusicStats() {
     if (el) el.innerText = count.toLocaleString();
   });
 
-  // Top Playlists Listener
-  const playlistsRef = query(ref(db, 'stats/playlists'), orderByChild('plays'), limitToLast(3));
-  onValue(playlistsRef, (snapshot) => {
-    const topList = [];
+  onValue(ref(db, 'stats/playlists'), (snapshot) => {
+    allPlaylistStats = [];
     snapshot.forEach((child) => {
-      topList.push(child.val());
-    });
+      const item = child.val();
+      if (!item || typeof item.name !== 'string') return;
 
-    // Firebase returns ascending order, so reverse it
-    topList.reverse();
-
-    const container = document.getElementById('top-playlists-list');
-    if (container) {
-      container.textContent = '';
-      topList.forEach((item, index) => {
-        if (!item || typeof item.name !== 'string') return;
-
-        const li = document.createElement('li');
-        li.className = 'stat-item clickable';
-        li.addEventListener('click', () => {
-          if (typeof window.playPlaylistByName === 'function') {
-            window.playPlaylistByName(item.name);
-          }
-        });
-
-        const rankSpan = document.createElement('span');
-        rankSpan.className = 'stat-rank';
-        rankSpan.textContent = `#${index + 1}`;
-
-        const nameSpan = document.createElement('span');
-        nameSpan.className = 'stat-name';
-        nameSpan.textContent = item.name;
-
-        const valueSpan = document.createElement('span');
-        valueSpan.className = 'stat-value';
-        const playsCount = Number(item.plays) || 0;
-        valueSpan.textContent = `${playsCount} plays`;
-
-        li.append(rankSpan, nameSpan, valueSpan);
-        container.appendChild(li);
+      allPlaylistStats.push({
+        key: child.key,
+        name: item.name,
+        plays: Number(item.plays) || 0
       });
-    }
+    });
+    allPlaylistStatsAvailable = true;
+    renderTopPlaylistStats();
+  }, (error) => {
+    allPlaylistStatsAvailable = false;
+    console.error('Unable to read playlist rankings:', error);
+    renderTopPlaylistStats();
   });
 }
+
+window.setValidPlaylistNames = setValidPlaylistNames;
