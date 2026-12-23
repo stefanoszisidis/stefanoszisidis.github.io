@@ -578,7 +578,7 @@
           ...Object.values(compilations).map((playlist) => playlist.name)
         ].filter((name) => typeof name === 'string');
         window.musicPlaylistStatsNames = playlistNames;
-        window.setValidPlaylistNames(playlistNames);
+        window.setValidPlaylistNames?.(playlistNames);
 
         // Initialize UI only after all data is loaded
         initializeUI();
