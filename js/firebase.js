@@ -26,9 +26,11 @@ export function initVisitorCounter(elementId) {
 
   // Listen for updates
   onValue(visitorsRef, (snapshot) => {
-    const count = snapshot.val() || 0;
     const el = document.getElementById(elementId);
-    if (el) el.innerText = count.toLocaleString();
+    const line = document.getElementById('visitor-line');
+    if (!el || !snapshot.exists()) return;
+    el.innerText = Number(snapshot.val() || 0).toLocaleString();
+    if (line) line.hidden = false;
   });
 
   // Increment counter (simple implementation, increments on every load)

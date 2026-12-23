@@ -62,7 +62,7 @@
     <div class="container">
       <p>&copy; {{ site.time | date: '%Y' }} RunTheCode.gr</p>
       {% if page.url == '/' or page.url == '/index.html' %}
-      <p style="font-size: 0.8rem; opacity: 0.7; margin-top: 5px;">Total Visitors: <span id="visitor-count">...</span></p>
+      <p id="visitor-line" hidden style="font-size: 0.8rem; opacity: 0.7; margin-top: 5px;">Total Visitors: <span id="visitor-count">...</span></p>
       {% endif %}
     </div>
   </footer>

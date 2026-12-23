@@ -518,3 +518,7 @@ img {
     max-height: none;
   }
 }
+
+#visitor-line[hidden] {
+  display: none;
+}
