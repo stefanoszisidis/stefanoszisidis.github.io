@@ -16,6 +16,12 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
+let playlistPlaysUnsubscribe = null;
+let playlistPlaysWatchId = 0;
+
+function getPlaylistStatsKey(playlistName) {
+  return String(playlistName).slice(0, 120).replace(/[.#$\/[\]]/g, '_');
+}
 
 /**
  * Increment global visitor counter
@@ -52,8 +58,7 @@ export function trackPlay(playlistName) {
   if (!playlistName) return;
 
   const name = String(playlistName).slice(0, 120);
-  // Sanitize for Firebase path (no . # $ / [ ])
-  const safeName = name.replace(/[.#$\/[\]]/g, '_');
+  const safeName = getPlaylistStatsKey(playlistName);
 
   // Increment total plays
   const totalPlaysRef = ref(db, 'stats/total_plays');
@@ -68,6 +73,41 @@ export function trackPlay(playlistName) {
     data.name = data.name || name;                // and here
     return data;
   }).catch(console.error);
+}
+
+/**
+ * Watch and display the play count for the selected playlist.
+ * @param {string} playlistName
+ */
+export function watchPlaylistPlays(playlistName) {
+  if (playlistPlaysUnsubscribe) {
+    playlistPlaysUnsubscribe();
+    playlistPlaysUnsubscribe = null;
+  }
+
+  const watchId = ++playlistPlaysWatchId;
+  const countElement = document.getElementById('selected-playlist-plays');
+  if (!countElement) return;
+
+  countElement.textContent = '0 plays';
+  if (!playlistName) return;
+
+  const playsRef = ref(db, `stats/playlists/${getPlaylistStatsKey(playlistName)}/plays`);
+  playlistPlaysUnsubscribe = onValue(
+    playsRef,
+    (snapshot) => {
+      if (watchId !== playlistPlaysWatchId) return;
+
+      const count = Number(snapshot.val()) || 0;
+      countElement.textContent = `${count} ${count === 1 ? 'play' : 'plays'}`;
+    },
+    (error) => {
+      if (watchId !== playlistPlaysWatchId) return;
+
+      console.error('Unable to read playlist play count:', error);
+      countElement.textContent = 'Plays unavailable';
+    }
+  );
 }
 
 /**

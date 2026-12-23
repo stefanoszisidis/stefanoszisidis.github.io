@@ -150,7 +150,14 @@
       border: 1px solid var(--border-color);
       border-radius: 12px;
       padding: 1.5rem;
-      margin-top: 2rem;
+      margin: 2rem 0;
+    }
+
+    .selected-playlist-stats {
+      margin: 0 0 1rem;
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      font-weight: 600;
     }
 
     .stats-header {
@@ -280,6 +287,14 @@
     #youtube-playlist-link:hover {
       color: #ff0000 !important;
     }
+
+    @media (max-width: 480px) {
+      .stats-header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+    }
   </style>
 </head>
 
@@ -383,26 +398,13 @@
         </div>
       </div>
 
-      <!-- Live Stats Section -->
-      <div class="container">
-        <div class="stats-card">
-          <div class="stats-header">
-            <h3><span style="font-size: 1.2rem;">🔥</span> Live Stats</h3>
-            <span class="total-plays"><span id="total-plays-count">...</span> Total Plays</span>
-          </div>
-          <div>
-            <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem;">Top Trending Playlists:
-            </p>
-            <ul id="top-playlists-list" class="top-playlists-list">
-              <li class="stat-item" style="justify-content: center; color: var(--text-secondary);">Loading stats...</li>
-            </ul>
-          </div>
-        </div>
-      </div>
     </section>
 
     <section id="music-content" class="music-content">
       <div class="container">
+        <p id="selected-playlist-stats" class="selected-playlist-stats">
+          <span id="selected-playlist-stats-name"></span> · 🔥 <span id="selected-playlist-plays">0 plays</span>
+        </p>
         <div class="playlist-grid">
           <div class="video-container">
             <div class="video-wrapper">
@@ -427,6 +429,24 @@
         </div>
       </div>
     </section>
+
+    <section class="live-stats">
+      <div class="container">
+        <div class="stats-card">
+          <div class="stats-header">
+            <h3><span style="font-size: 1.2rem;">🔥</span> Live Stats</h3>
+            <span class="total-plays"><span id="total-plays-count">...</span> Total Plays</span>
+          </div>
+          <div>
+            <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem;">Top Trending Playlists:
+            </p>
+            <ul id="top-playlists-list" class="top-playlists-list">
+              <li class="stat-item" style="justify-content: center; color: var(--text-secondary);">Loading stats...</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer">
@@ -436,7 +456,7 @@
   </footer>
 
   <script type="module">
-    import { initMusicStats, trackPlay } from './js/firebase.js';
+    import { initMusicStats, trackPlay, watchPlaylistPlays } from './js/firebase.js';
 
     // Initialize stats when page loads
     document.addEventListener('DOMContentLoaded', () => {
@@ -445,81 +465,11 @@
 
     // Expose trackPlay to the global scope for the main script to use
     window.trackPlayFirebase = trackPlay;
+    window.watchPlaylistPlays = watchPlaylistPlays;
 
     // Global function to play a playlist by name (called from stats click)
     window.playPlaylistByName = function (name) {
-      console.log('Playing from stats:', name);
-
-      // 1. Search Compilations
-      if (typeof compilations !== 'undefined' && compilations[name]) {
-        loadCompilation(name);
-        // Scroll to player
-        document.getElementById('music-content').scrollIntoView({ behavior: 'smooth' });
-        return;
-      }
-
-      // 2. Search Quarterly (Format: "2025 Q4")
-      if (typeof playlists !== 'undefined') {
-        // Reverse Search to find year/quarter
-        for (const year in playlists) {
-          for (const q in playlists[year]) {
-            const pName = playlists[year][q].name; // usually "2025 Q4"? 
-            // Wait, name property in JSON might be "2025 Q4" or "Q4"? Checking...
-            // Actually playlists[year][quarter].name is usually just the Quarter name e.g. "Q4" ??
-            // No, let's check loadPlaylist logic safely.
-            // Logic: displayPlaylist uses playlist.name.
-            // In playlists.json structure?
-          }
-        }
-
-        // Simpler: Try to parse "2025 Q4"
-        const parts = name.split(' ');
-        if (parts.length === 2) {
-          const year = parts[0];
-          const q = parts[1];
-          if (playlists && playlists[year] && playlists[year][q]) {
-            // We need to trigger the UI (buttons) to keep state consistent
-            // Click the year button
-            const yearBtn = document.querySelector(`.year-btn[data-year="${year}"]`);
-            if (yearBtn) yearBtn.click();
-
-            // Wait for quarters to populate then click quarter
-            setTimeout(() => {
-              const qBtn = document.querySelector(`.quarter-btn[data-quarter="${q}"]`);
-              if (qBtn) qBtn.click();
-              document.getElementById('music-content').scrollIntoView({ behavior: 'smooth' });
-            }, 100);
-            return;
-          }
-        }
-      }
-
-      // 3. Search Genre (Ambiguous if name is just "2024", but let's try)
-      // If name is just a number like "2024", it might be a genre year.
-      if (!isNaN(name)) {
-        // Find a genre that has this year?
-        // This is ambiguous. Maybe just ignore or pick first.
-        // Let's iterate genrePlaylists
-        if (typeof genrePlaylists !== 'undefined') {
-          for (const genre in genrePlaylists) {
-            if (genrePlaylists[genre][name]) {
-              // Found one!
-              // Click genre button
-              const genreBtn = document.querySelector(`.genre-btn[data-genre="${genre}"]`);
-              if (genreBtn) genreBtn.click();
-
-              setTimeout(() => {
-                const qBtn = document.querySelector(`.quarter-btn[data-quarter="${name}"]`); // Class is quarter-btn used for year
-                if (qBtn) qBtn.click();
-                document.getElementById('music-content').scrollIntoView({ behavior: 'smooth' });
-              }, 100);
-              return;
-            }
-          }
-        }
-      }
-
-      console.warn('Playlist not found:', name);
+      return selectPlaylistByName(name);
     };
   </script>
 
@@ -637,54 +587,19 @@
       const type = params.get('type');
       if (!type) return;
 
-      let loaded = false;
-
+      let loaded;
       if (type === 'quarterly') {
-        const year = params.get('year');
-        const quarter = params.get('quarter');
-        const yearBtn = year ? document.querySelector(`.year-btn[data-year="${CSS.escape(year)}"]`) : null;
-        if (yearBtn && playlists[year]) {
-          document.querySelectorAll('.year-btn').forEach(b => b.classList.remove('active'));
-          yearBtn.classList.add('active');
-          currentYear = year;
-          playerInitialized = false;
-          updateQuarterButtons(year);
-
-          const targetQuarter = quarter && playlists[year][quarter] ? quarter : Object.keys(playlists[year])[0];
-          const qBtn = targetQuarter
-            ? document.querySelector(`#quarter-selector .quarter-btn[data-quarter="${CSS.escape(targetQuarter)}"]`)
-            : null;
-          if (qBtn) {
-            qBtn.click();
-            loaded = true;
-          }
-        }
+        loaded = selectPlaylist('quarterly', {
+          year: params.get('year'),
+          quarter: params.get('quarter')
+        });
       } else if (type === 'genre') {
-        const genre = params.get('genre');
-        const year = params.get('year');
-        const genreBtn = genre ? document.querySelector(`.genre-btn[data-genre="${CSS.escape(genre)}"]`) : null;
-        if (genreBtn && genrePlaylists[genre]) {
-          document.querySelectorAll('.genre-btn').forEach(b => b.classList.remove('active'));
-          genreBtn.classList.add('active');
-          updateGenreYearButtons(genre);
-
-          const years = Object.keys(genrePlaylists[genre]);
-          const targetYear = year && genrePlaylists[genre][year] ? year : years.sort((a, b) => b - a)[0];
-          const gyBtn = targetYear
-            ? document.querySelector(`#genre-year-selector .quarter-btn[data-year="${CSS.escape(targetYear)}"]`)
-            : null;
-          if (gyBtn) {
-            gyBtn.click();
-            loaded = true;
-          }
-        }
+        loaded = selectPlaylist('genre', {
+          genre: params.get('genre'),
+          year: params.get('year')
+        });
       } else if (type === 'compilation') {
-        const name = params.get('name');
-        const compBtn = name ? document.querySelector(`.compilation-btn[data-compilation="${CSS.escape(name)}"]`) : null;
-        if (compBtn) {
-          compBtn.click();
-          loaded = true;
-        }
+        loaded = selectPlaylist('compilation', { key: params.get('name') });
       }
 
       if (!loaded) return;
@@ -702,6 +617,117 @@
           }, 150);
         }
       }
+    }
+
+    function selectPlaylist(type, selection) {
+      if (type === 'quarterly') {
+        const { year, quarter } = selection;
+        const yearPlaylists = playlists[year];
+        const yearButton = year
+          ? document.querySelector(`.year-btn[data-year="${CSS.escape(year)}"]`)
+          : null;
+        if (!yearPlaylists || !yearButton) return false;
+
+        const targetQuarter = quarter && yearPlaylists[quarter]
+          ? quarter
+          : Object.keys(yearPlaylists)[0];
+        if (!targetQuarter) return false;
+
+        document.querySelectorAll('.genre-btn, .compilation-btn').forEach(button => button.classList.remove('active'));
+        document.getElementById('genre-year-selector').classList.remove('visible');
+        document.getElementById('genre-selection-status').classList.remove('visible');
+        document.getElementById('compilation-selection-status').classList.remove('visible');
+        document.querySelectorAll('.year-btn').forEach(button => button.classList.remove('active'));
+        yearButton.classList.add('active');
+        currentYear = year;
+        playerInitialized = false;
+        isPlayAllMode = false;
+        currentGenre = null;
+        updateQuarterButtons(year);
+
+        const quarterButton = document.querySelector(
+          `#quarter-selector .quarter-btn[data-quarter="${CSS.escape(targetQuarter)}"]`
+        );
+        if (!quarterButton) return false;
+        quarterButton.click();
+        return true;
+      }
+
+      if (type === 'genre') {
+        const { genre, year } = selection;
+        const genrePlaylistsForGenre = genrePlaylists[genre];
+        const genreButton = genre
+          ? document.querySelector(`.genre-btn[data-genre="${CSS.escape(genre)}"]`)
+          : null;
+        if (!genrePlaylistsForGenre || !genreButton) return false;
+
+        const years = Object.keys(genrePlaylistsForGenre);
+        const targetYear = year && genrePlaylistsForGenre[year]
+          ? year
+          : years.sort((a, b) => b - a)[0];
+        if (!targetYear) return false;
+
+        document.querySelectorAll('.year-btn, .compilation-btn').forEach(button => button.classList.remove('active'));
+        document.getElementById('quarter-selector').classList.remove('visible');
+        document.getElementById('selection-status').classList.remove('visible');
+        document.getElementById('compilation-selection-status').classList.remove('visible');
+        document.querySelectorAll('.genre-btn').forEach(button => button.classList.remove('active'));
+        genreButton.classList.add('active');
+        isPlayAllMode = false;
+        currentGenre = null;
+        updateGenreYearButtons(genre);
+
+        const yearButton = document.querySelector(
+          `#genre-year-selector .quarter-btn[data-year="${CSS.escape(targetYear)}"]`
+        );
+        if (!yearButton) return false;
+        yearButton.click();
+        return true;
+      }
+
+      if (type === 'compilation') {
+        const { key } = selection;
+        const compilationButton = key
+          ? document.querySelector(`.compilation-btn[data-compilation="${CSS.escape(key)}"]`)
+          : null;
+        if (!compilationButton) return false;
+
+        compilationButton.click();
+        return true;
+      }
+
+      return false;
+    }
+
+    function findPlaylistByName(name) {
+      for (const [year, quarters] of Object.entries(playlists)) {
+        for (const [quarter, playlist] of Object.entries(quarters)) {
+          if (playlist.name === name) return { type: 'quarterly', year, quarter };
+        }
+      }
+
+      for (const [genre, years] of Object.entries(genrePlaylists)) {
+        for (const [year, playlist] of Object.entries(years)) {
+          if (playlist.name === name) return { type: 'genre', genre, year };
+        }
+      }
+
+      for (const [key, playlist] of Object.entries(compilations)) {
+        if (playlist.name === name) return { type: 'compilation', key };
+      }
+
+      return null;
+    }
+
+    function selectPlaylistByName(name) {
+      const selection = findPlaylistByName(name);
+      if (!selection || !selectPlaylist(selection.type, selection)) {
+        console.warn('Playlist not found:', name);
+        return false;
+      }
+
+      document.getElementById('music-content').scrollIntoView({ behavior: 'smooth' });
+      return true;
     }
 
     // Load compilation data from JSON file
@@ -744,36 +770,7 @@
         btn.dataset.genre = genre;
 
         btn.addEventListener('click', function () {
-          // Deactivate quarterly selection
-          document.querySelectorAll('.year-btn').forEach(b => b.classList.remove('active'));
-          document.getElementById('quarter-selector').classList.remove('visible');
-          document.getElementById('selection-status').classList.remove('visible');
-
-          // Deactivate compilation selection
-          document.querySelectorAll('.compilation-btn').forEach(b => b.classList.remove('active'));
-          document.getElementById('compilation-selection-status').classList.remove('visible');
-
-          // Update active state
-          document.querySelectorAll('.genre-btn').forEach(b => b.classList.remove('active'));
-          this.classList.add('active');
-
-          // Update current genre
-          updateGenreYearButtons(genre);
-
-          // Auto-select first available year for this genre
-          const years = Object.keys(genrePlaylists[genre]);
-          if (years.length > 0) {
-            // Trigger click on first genre year button to load playlist
-            // Sort years in descending order (newest first)
-            const sortedYears = years.sort((a, b) => b - a);
-            // We need to wait for buttons to be created in updateGenreYearButtons
-            setTimeout(() => {
-              const firstYearBtn = document.querySelector('#genre-year-selector .quarter-btn');
-              if (firstYearBtn) {
-                firstYearBtn.click();
-              }
-            }, 0);
-          }
+          selectPlaylist('genre', { genre });
         });
 
         genreSelector.appendChild(btn);
@@ -794,6 +791,9 @@
         btn.dataset.compilation = name;
 
         btn.addEventListener('click', function () {
+          isPlayAllMode = false;
+          currentGenre = null;
+
           // Deactivate quarterly selection
           document.querySelectorAll('.year-btn').forEach(b => b.classList.remove('active'));
           document.getElementById('quarter-selector').classList.remove('visible');
@@ -850,6 +850,8 @@
           btns.forEach(b => b.classList.remove('active'));
           this.classList.add('active');
 
+          isPlayAllMode = false;
+          currentGenre = null;
           loadGenrePlaylist(genre, year);
         });
 
@@ -896,42 +898,7 @@
       const yearButtons = document.querySelectorAll('.year-btn');
       yearButtons.forEach(btn => {
         btn.addEventListener('click', function () {
-          const year = this.dataset.year;
-
-          // Deactivate genre selection
-          document.querySelectorAll('.genre-btn').forEach(b => b.classList.remove('active'));
-          document.getElementById('genre-year-selector').classList.remove('visible');
-          document.getElementById('genre-selection-status').classList.remove('visible');
-
-          // Deactivate compilation selection
-          document.querySelectorAll('.compilation-btn').forEach(b => b.classList.remove('active'));
-          document.getElementById('compilation-selection-status').classList.remove('visible');
-
-          // Update active state
-          yearButtons.forEach(b => b.classList.remove('active'));
-          this.classList.add('active');
-
-          // Update current year
-          currentYear = year;
-
-          // Reset player initialization flag for new year
-          playerInitialized = false;
-
-          // Show and update quarter buttons
-          updateQuarterButtons(year);
-
-          // Auto-select first available quarter
-          const quarters = Object.keys(playlists[year]);
-          if (quarters.length > 0) {
-            currentQuarter = quarters[0];
-            // Trigger click on first quarter button to load playlist
-            setTimeout(() => {
-              const firstQuarterBtn = document.querySelector('#quarter-selector .quarter-btn');
-              if (firstQuarterBtn) {
-                firstQuarterBtn.click();
-              }
-            }, 0);
-          }
+          selectPlaylist('quarterly', { year: this.dataset.year });
         });
       });
     }
@@ -953,12 +920,13 @@
         btn.dataset.quarter = quarter;
 
         btn.addEventListener('click', function () {
-          const quarterBtns = document.querySelectorAll('.quarter-btn');
+          const quarterBtns = document.querySelectorAll('#quarter-selector .quarter-btn');
           quarterBtns.forEach(b => b.classList.remove('active'));
           this.classList.add('active');
 
           // Manual click cancels Play All mode
           isPlayAllMode = false;
+          currentGenre = null;
 
           currentQuarter = quarter;
           loadPlaylist(currentYear, quarter);
@@ -974,11 +942,12 @@
         playAllBtn.textContent = 'Play All';
 
         playAllBtn.addEventListener('click', function () {
-          const quarterBtns = document.querySelectorAll('.quarter-btn');
+          const quarterBtns = document.querySelectorAll('#quarter-selector .quarter-btn');
           quarterBtns.forEach(b => b.classList.remove('active'));
           this.classList.add('active');
 
           isPlayAllMode = true;
+          currentGenre = null;
           // Sort quarters? usually they are keys. relying on object order or explicit sort?
           // 'Q1', 'Q2', 'Q3', 'Q4' -> Alphabetical sort works.
           // user might have 'Winter', 'Sep-Dec' -> 'Sep-Dec', 'Winter' (S comes before W).
@@ -1035,6 +1004,11 @@
       const selectionStatus = document.getElementById(statusId);
       selectionStatus.classList.add('visible');
       document.getElementById(titleId).textContent = playlist.name;
+      document.getElementById('selected-playlist-stats-name').textContent = playlist.name;
+      document.getElementById('selected-playlist-plays').textContent = '0 plays';
+      if (typeof window.watchPlaylistPlays === 'function') {
+        window.watchPlaylistPlays(playlist.name);
+      }
 
       // Update YouTube Playlist Link
       const ytLink = document.getElementById('youtube-playlist-link');
