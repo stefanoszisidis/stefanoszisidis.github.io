@@ -178,7 +178,16 @@ extra_css: |
       noResults.style.display = 'none';
       postsContainer.style.display = 'block';
     } else {
-      resultsInfo.innerHTML = `Found <span style="color: var(--accent-primary)">${visibleCount}</span> ${visibleCount === 1 ? 'post' : 'posts'} for "<span style="color: var(--text-primary)">${query}</span>"`;
+      resultsInfo.textContent = '';
+      resultsInfo.append('Found ');
+      const countSpan = document.createElement('span');
+      countSpan.style.color = 'var(--accent-primary)';
+      countSpan.textContent = String(visibleCount);
+      resultsInfo.append(countSpan, ` ${visibleCount === 1 ? 'post' : 'posts'} for "`);
+      const querySpan = document.createElement('span');
+      querySpan.style.color = 'var(--text-primary)';
+      querySpan.textContent = query;
+      resultsInfo.append(querySpan, '"');
       
       if (visibleCount === 0) {
         noResults.style.display = 'block';

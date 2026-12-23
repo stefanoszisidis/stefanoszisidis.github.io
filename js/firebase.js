@@ -49,21 +49,23 @@ export function initVisitorCounter(elementId) {
 export function trackPlay(playlistName) {
   if (!playlistName) return;
 
-  // Sanitize playlist name for Firebase path (no ., #, $, [, ])
-  const safeName = playlistName.replace(/[.#$[\]]/g, '_');
+  const name = String(playlistName).slice(0, 120);
+  // Sanitize for Firebase path (no . # $ / [ ])
+  const safeName = name.replace(/[.#$\/[\]]/g, '_');
 
   // Increment total plays
   const totalPlaysRef = ref(db, 'stats/total_plays');
-  runTransaction(totalPlaysRef, (count) => (count || 0) + 1);
+  runTransaction(totalPlaysRef, (count) => (count || 0) + 1)
+    .catch(console.error);
 
   // Increment playlist specific plays
   const playlistRef = ref(db, `stats/playlists/${safeName}`);
   runTransaction(playlistRef, (data) => {
-    if (!data) return { name: playlistName, plays: 1 };
+    if (!data) return { name: name, plays: 1 };   // changed here
     data.plays = (data.plays || 0) + 1;
-    data.name = playlistName; // Ensure name is stored
+    data.name = data.name || name;                // and here
     return data;
-  });
+  }).catch(console.error);
 }
 
 /**
@@ -91,13 +93,34 @@ export function initMusicStats() {
 
     const container = document.getElementById('top-playlists-list');
     if (container) {
-      container.innerHTML = topList.map((item, index) => `
-        <li class="stat-item clickable" onclick="if(window.playPlaylistByName) window.playPlaylistByName('${item.name.replace(/'/g, "\\'")}')">
-          <span class="stat-rank">#${index + 1}</span>
-          <span class="stat-name">${item.name}</span>
-          <span class="stat-value">${item.plays} plays</span>
-        </li>
-      `).join('');
+      container.textContent = '';
+      topList.forEach((item, index) => {
+        if (!item || typeof item.name !== 'string') return;
+
+        const li = document.createElement('li');
+        li.className = 'stat-item clickable';
+        li.addEventListener('click', () => {
+          if (typeof window.playPlaylistByName === 'function') {
+            window.playPlaylistByName(item.name);
+          }
+        });
+
+        const rankSpan = document.createElement('span');
+        rankSpan.className = 'stat-rank';
+        rankSpan.textContent = `#${index + 1}`;
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'stat-name';
+        nameSpan.textContent = item.name;
+
+        const valueSpan = document.createElement('span');
+        valueSpan.className = 'stat-value';
+        const playsCount = Number(item.plays) || 0;
+        valueSpan.textContent = `${playsCount} plays`;
+
+        li.append(rankSpan, nameSpan, valueSpan);
+        container.appendChild(li);
+      });
     }
   });
 }
