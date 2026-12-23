@@ -538,6 +538,7 @@
     let currentQuarter;
     let currentPlaylistId = null;
     let hasError = false;
+    let pausedPlaybackIdentity = null;
 
     let lastPlayingIndex = -1;
     // Play All State
@@ -1078,6 +1079,7 @@
     // Initialize the YouTube player
     function initializePlayer(playlistId) {
       console.log('Initializing player with playlist:', playlistId);
+      pausedPlaybackIdentity = null;
 
       // Wait for API if not ready
       if (!isAPIReady) {
@@ -1259,6 +1261,24 @@
       }
     }
 
+    function getPlaybackIdentity(activePlayer, playlistName) {
+      try {
+        const videoId = activePlayer.getVideoData?.()?.video_id;
+        if (videoId) {
+          return `${playlistName}:${videoId}`;
+        }
+
+        const playlistIndex = activePlayer.getPlaylistIndex?.();
+        if (currentPlaylistId && Number.isInteger(playlistIndex)) {
+          return `${playlistName}:${currentPlaylistId}:${playlistIndex}`;
+        }
+      } catch (error) {
+        console.warn('Unable to identify current playback:', error);
+      }
+
+      return null;
+    }
+
     function onPlayerStateChange(event) {
       console.log('Player state changed:', event.data);
 
@@ -1266,9 +1286,26 @@
         hasError = false;
       }
 
+      let playlistName = '';
+      let playbackIdentity = null;
+      if (event.data === YT.PlayerState.PLAYING || event.data === YT.PlayerState.PAUSED) {
+        playlistName = document.getElementById('selected-playlist').textContent ||
+          document.getElementById('selected-genre-playlist').textContent ||
+          document.getElementById('selected-compilation').textContent;
+        playbackIdentity = getPlaybackIdentity(event.target, playlistName);
+      }
+
+      if (event.data === YT.PlayerState.PAUSED) {
+        pausedPlaybackIdentity = playbackIdentity;
+      }
+
       // GA4 Event: Track Played
       if (event.data === YT.PlayerState.PLAYING) {
-        if (typeof gtag === 'function') {
+        const isResume = playbackIdentity !== null &&
+          playbackIdentity === pausedPlaybackIdentity;
+        pausedPlaybackIdentity = null;
+
+        if (!isResume && typeof gtag === 'function') {
           // Get current track info
           let trackName = "Unknown Track";
           try {
@@ -1286,10 +1323,7 @@
         }
 
         // Firebase: Track Play
-        if (typeof window.trackPlayFirebase === 'function') {
-          const playlistName = document.getElementById('selected-playlist').textContent ||
-            document.getElementById('selected-genre-playlist').textContent ||
-            document.getElementById('selected-compilation').textContent;
+        if (!isResume && typeof window.trackPlayFirebase === 'function') {
           if (playlistName) {
             window.trackPlayFirebase(playlistName);
           }
