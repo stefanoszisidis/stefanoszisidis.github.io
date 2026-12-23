@@ -478,7 +478,7 @@
   </footer>
 
   <script type="module">
-    import { initMusicStats, trackPlay, watchPlaylistPlays } from './js/firebase.js';
+    import { initMusicStats, setValidPlaylistNames, trackPlay, watchPlaylistPlays } from './js/firebase.js?v=2';
 
     // Initialize stats when page loads
     document.addEventListener('DOMContentLoaded', () => {
@@ -488,6 +488,7 @@
     // Expose trackPlay to the global scope for the main script to use
     window.trackPlayFirebase = trackPlay;
     window.watchPlaylistPlays = watchPlaylistPlays;
+    window.setValidPlaylistNames = setValidPlaylistNames;
 
     // Global function to play a playlist by name (called from stats click)
     window.playPlaylistByName = function (name) {
@@ -566,6 +567,18 @@
 
         // Load compilations data
         await loadCompilationData();
+
+        const playlistNames = [
+          ...Object.values(playlists).flatMap((quarters) =>
+            Object.values(quarters).map((playlist) => playlist.name)
+          ),
+          ...Object.values(genrePlaylists).flatMap((years) =>
+            Object.values(years).map((playlist) => playlist.name)
+          ),
+          ...Object.values(compilations).map((playlist) => playlist.name)
+        ].filter((name) => typeof name === 'string');
+        window.musicPlaylistStatsNames = playlistNames;
+        window.setValidPlaylistNames(playlistNames);
 
         // Initialize UI only after all data is loaded
         initializeUI();
