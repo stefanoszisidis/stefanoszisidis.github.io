@@ -1,0 +1,17 @@
+---
+layout: null
+---
+[
+  {% for post in site.posts %}
+  {
+    "title": {{ post.title | jsonify }},
+    "url": {{ post.url | relative_url | jsonify }},
+    "category": "Tech",
+    "badge": {{ post.category | default: "Tech" | jsonify }},
+    "description": {{ post.content | split: '<!--more-->' | first | strip_html | normalize_whitespace | truncatewords: 28 | jsonify }},
+    "headings": {{ post.tags | jsonify }},
+    "keywords": {{ post.content | strip_html | normalize_whitespace | truncatewords: 120 | jsonify }},
+    "date": {{ post.date | date: "%B %Y" | jsonify }}
+  }{% unless forloop.last %},{% endunless %}
+  {% endfor %}
+]

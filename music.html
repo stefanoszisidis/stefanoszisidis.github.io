@@ -287,11 +287,21 @@
   <header class="site-header">
     <div class="container">
       <a href="index.html" class="site-title">RunTheCode.gr</a>
-      <nav class="breadcrumb">
-        <a href="index.html">Home</a>
-        <span class="separator">/</span>
-        <span class="current">Music</span>
-      </nav>
+      <div style="display: flex; align-items: center; gap: 1rem;">
+        <button type="button" data-rtc-search-trigger class="rtc-search-header-btn" aria-label="Search RunTheCode.gr">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+          <span>Search</span>
+          <kbd>Ctrl+K</kbd>
+        </button>
+        <nav class="breadcrumb">
+          <a href="index.html">Home</a>
+          <span class="separator">/</span>
+          <span class="current">Music</span>
+        </nav>
+      </div>
     </div>
   </header>
 
@@ -617,6 +627,80 @@
       setupYearButtons();
       setupGenreButtons();
       setupCompilationButtons();
+      applyDeepLinkFromUrl();
+    }
+
+    // Open a specific playlist/genre/compilation/track from search URL params
+    function applyDeepLinkFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const type = params.get('type');
+      if (!type) return;
+
+      let loaded = false;
+
+      if (type === 'quarterly') {
+        const year = params.get('year');
+        const quarter = params.get('quarter');
+        const yearBtn = year ? document.querySelector(`.year-btn[data-year="${CSS.escape(year)}"]`) : null;
+        if (yearBtn && playlists[year]) {
+          document.querySelectorAll('.year-btn').forEach(b => b.classList.remove('active'));
+          yearBtn.classList.add('active');
+          currentYear = year;
+          playerInitialized = false;
+          updateQuarterButtons(year);
+
+          const targetQuarter = quarter && playlists[year][quarter] ? quarter : Object.keys(playlists[year])[0];
+          const qBtn = targetQuarter
+            ? document.querySelector(`#quarter-selector .quarter-btn[data-quarter="${CSS.escape(targetQuarter)}"]`)
+            : null;
+          if (qBtn) {
+            qBtn.click();
+            loaded = true;
+          }
+        }
+      } else if (type === 'genre') {
+        const genre = params.get('genre');
+        const year = params.get('year');
+        const genreBtn = genre ? document.querySelector(`.genre-btn[data-genre="${CSS.escape(genre)}"]`) : null;
+        if (genreBtn && genrePlaylists[genre]) {
+          document.querySelectorAll('.genre-btn').forEach(b => b.classList.remove('active'));
+          genreBtn.classList.add('active');
+          updateGenreYearButtons(genre);
+
+          const years = Object.keys(genrePlaylists[genre]);
+          const targetYear = year && genrePlaylists[genre][year] ? year : years.sort((a, b) => b - a)[0];
+          const gyBtn = targetYear
+            ? document.querySelector(`#genre-year-selector .quarter-btn[data-year="${CSS.escape(targetYear)}"]`)
+            : null;
+          if (gyBtn) {
+            gyBtn.click();
+            loaded = true;
+          }
+        }
+      } else if (type === 'compilation') {
+        const name = params.get('name');
+        const compBtn = name ? document.querySelector(`.compilation-btn[data-compilation="${CSS.escape(name)}"]`) : null;
+        if (compBtn) {
+          compBtn.click();
+          loaded = true;
+        }
+      }
+
+      if (!loaded) return;
+
+      const trackParam = params.get('track');
+      if (trackParam !== null && trackParam !== '') {
+        const trackIndex = parseInt(trackParam, 10);
+        if (!Number.isNaN(trackIndex) && trackIndex >= 0) {
+          setTimeout(() => {
+            const trackEl = document.querySelector(`#tracklist .track-item[data-index="${trackIndex}"]`);
+            if (trackEl) {
+              trackEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              trackEl.click();
+            }
+          }, 150);
+        }
+      }
     }
 
     // Load compilation data from JSON file
@@ -1263,6 +1347,7 @@
     // Initialize on page load
     document.addEventListener('DOMContentLoaded', loadPlaylistData);
   </script>
+  <script src="assets/search.js" defer></script>
 </body>
 
 </html>
