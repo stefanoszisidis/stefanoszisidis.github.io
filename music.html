@@ -538,7 +538,7 @@
     let currentQuarter;
     let currentPlaylistId = null;
     let hasError = false;
-    let pausedPlaybackIdentity = null;
+    let countedPlaybackIdentity = null;
 
     let lastPlayingIndex = -1;
     // Play All State
@@ -1079,7 +1079,7 @@
     // Initialize the YouTube player
     function initializePlayer(playlistId) {
       console.log('Initializing player with playlist:', playlistId);
-      pausedPlaybackIdentity = null;
+      countedPlaybackIdentity = null;
 
       // Wait for API if not ready
       if (!isAPIReady) {
@@ -1286,26 +1286,26 @@
         hasError = false;
       }
 
+      if (event.data === YT.PlayerState.ENDED) {
+        countedPlaybackIdentity = null;
+      }
+
       let playlistName = '';
       let playbackIdentity = null;
-      if (event.data === YT.PlayerState.PLAYING || event.data === YT.PlayerState.PAUSED) {
+      if (event.data === YT.PlayerState.PLAYING) {
         playlistName = document.getElementById('selected-playlist').textContent ||
           document.getElementById('selected-genre-playlist').textContent ||
           document.getElementById('selected-compilation').textContent;
         playbackIdentity = getPlaybackIdentity(event.target, playlistName);
       }
 
-      if (event.data === YT.PlayerState.PAUSED) {
-        pausedPlaybackIdentity = playbackIdentity;
-      }
-
       // GA4 Event: Track Played
       if (event.data === YT.PlayerState.PLAYING) {
-        const isResume = playbackIdentity !== null &&
-          playbackIdentity === pausedPlaybackIdentity;
-        pausedPlaybackIdentity = null;
+        const alreadyCounted = playbackIdentity !== null &&
+          playbackIdentity === countedPlaybackIdentity;
+        countedPlaybackIdentity = playbackIdentity;
 
-        if (!isResume && typeof gtag === 'function') {
+        if (!alreadyCounted && typeof gtag === 'function') {
           // Get current track info
           let trackName = "Unknown Track";
           try {
@@ -1323,7 +1323,7 @@
         }
 
         // Firebase: Track Play
-        if (!isResume && typeof window.trackPlayFirebase === 'function') {
+        if (!alreadyCounted && typeof window.trackPlayFirebase === 'function') {
           if (playlistName) {
             window.trackPlayFirebase(playlistName);
           }
