@@ -338,6 +338,25 @@
         gap: 0.75rem;
       }
     }
+
+    /* Desktop: tracklist is as tall as the video, then scrolls */
+@media (min-width: 769px) {
+  .tracklist-container {
+    position: relative;
+    top: auto;
+    align-self: stretch;
+    contain: size;
+    max-height: none;
+  }
+}
+
+/* Phone: tracklist sits under the video with a fixed limit */
+@media (max-width: 768px) {
+  .tracklist-container {
+    position: static;
+    max-height: 360px;
+  }
+}
   </style>
 </head>
 
