@@ -178,6 +178,20 @@
       gap: 0.5rem;
     }
 
+    .stats-heading {
+      display: flex;
+      min-width: 0;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.25rem;
+    }
+
+    .stats-subtitle {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+    }
+
     .total-plays {
       font-size: 0.9rem;
       color: var(--accent-secondary);
@@ -496,8 +510,11 @@
       <div class="container">
         <div class="stats-card">
           <div class="stats-header">
-            <h3><span style="font-size: 1.2rem;">🔥</span> Live Stats</h3>
-            <span class="total-plays"><span id="total-plays-count">...</span> Total Plays</span>
+            <div class="stats-heading">
+              <h3><span style="font-size: 1.2rem;">🔥</span> Live Stats</h3>
+              <p id="playlist-catalog-summary" class="stats-subtitle" hidden></p>
+            </div>
+            <span id="total-plays-count" class="total-plays">... track plays</span>
           </div>
           <div>
             <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.75rem;">Top Trending Playlists:
@@ -519,7 +536,7 @@
   </footer>
 
   <script type="module">
-    import { initMusicStats, setValidPlaylistNames, trackPlay, watchPlaylistPlays } from './js/firebase.js?v=3';
+    import { initMusicStats, setValidPlaylistNames, trackPlay, watchPlaylistPlays } from './js/firebase.js?v=4';
 
     // Initialize stats when page loads
     document.addEventListener('DOMContentLoaded', () => {
@@ -576,6 +593,34 @@
     // Fallback data (mirrors playlists.json)
     // Fallback data removed to ensure single source of truth (data/playlists.json)
 
+    const videoPlaceholderPattern = /^\[?\s*(?:(?:this\s+)?video\s+(?:(?:is\s+)?(?:unavailable|not\s+available|no\s+longer\s+available|private|deleted)|(?:has\s+been\s+)?(?:removed|deleted))|(?:unavailable|not\s+available|private|deleted)\s+video)\s*\]?\s*$/i;
+
+    function updatePlaylistCatalogSummary() {
+      const summary = document.getElementById('playlist-catalog-summary');
+      if (!summary) return;
+
+      const catalog = [
+        ...Object.values(playlists).flatMap((quarters) => Object.values(quarters)),
+        ...Object.values(genrePlaylists).flatMap((years) => Object.values(years)),
+        ...Object.values(compilations)
+      ].filter((playlist) =>
+        playlist && typeof playlist.name === 'string' && Array.isArray(playlist.tracks)
+      );
+
+      const trackTitles = new Set();
+      catalog.forEach((playlist) => {
+        playlist.tracks.forEach((track) => {
+          if (typeof track !== 'string') return;
+          const title = track.trim().replace(/\s+/g, ' ');
+          if (!title || videoPlaceholderPattern.test(title)) return;
+          trackTitles.add(title.toLowerCase());
+        });
+      });
+
+      summary.textContent = `${catalog.length} playlists · ${trackTitles.size} tracks`;
+      summary.hidden = false;
+    }
+
     // Load playlist data from JSON file
     async function loadPlaylistData() {
       console.log('Attempting to load data/playlists.json');
@@ -607,7 +652,10 @@
         }
 
         // Load compilations data
-        await loadCompilationData();
+        const compilationsLoaded = await loadCompilationData();
+        if (compilationsLoaded) {
+          updatePlaylistCatalogSummary();
+        }
 
         const playlistNames = [
           ...Object.values(playlists).flatMap((quarters) =>
@@ -826,11 +874,13 @@
         const data = await response.json();
         console.log('Compilations loaded successfully:', data);
         compilations = data.compilations;
+        return true;
 
       } catch (error) {
         console.error('Error fetching compilations.json:', error);
         // Continue without compilations - don't block the page
         compilations = {};
+        return false;
       }
     }
 
