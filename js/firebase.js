@@ -361,9 +361,11 @@ export function initMusicStats() {
   // Total Plays Listener
   const totalPlaysRef = ref(db, 'stats/total_plays');
   onValue(totalPlaysRef, (snapshot) => {
-    const count = snapshot.val() || 0;
+    const count = Number(snapshot.val()) || 0;
     const el = document.getElementById('total-plays-count');
-    if (el) el.innerText = count.toLocaleString();
+    if (el) {
+      el.textContent = `${count.toLocaleString()} track ${count === 1 ? 'play' : 'plays'}`;
+    }
   });
 
   onValue(ref(db, 'stats/playlists'), (snapshot) => {
